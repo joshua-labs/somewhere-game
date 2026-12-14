@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101713">
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("somewhere-theme") === "light" ? "light" : "dark";
+      } catch (error) {
+        document.documentElement.dataset.theme = "dark";
+        console.warn("Could not load the saved theme preference:", error);
+      }
+    </script>
+    <title>Somewhere — a world guessing game</title>
+    <link rel="preconnect" href="https://unpkg.com">
+    <link rel="preconnect" href="https://server.arcgisonline.com">
+    <link rel="preconnect" href="https://commons.wikimedia.org">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Somewhere home">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span class="brand-name">SOMEWHERE<span class="brand-period">.</span><small>PLACES · PEOPLE · MYSTERIES</small></span>
+        </a>
+        <div class="topbar-right">
+          <div class="round-status">
+            <span class="round-counter" id="round-counter" aria-live="polite">ROUND <strong>1</strong><span> / 5</span></span>
+            <div class="round-progress" id="round-progress" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="score-pill" id="score-pill">
+            <span class="score-icon" aria-hidden="true">✳</span>
+            <span class="score-value" id="total-score">0</span>
+            <span class="score-unit">PTS</span>
+          </div>
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="false" title="Switch to light theme">
+            <span class="theme-toggle-icon" id="theme-toggle-icon" aria-hidden="true">☼</span>
+            <span id="theme-toggle-label">LIGHT</span>
+          </button>
+        </div>
+      </header>
+
+      <nav class="mode-switch" aria-label="Choose a game mode">
+        <span class="mode-switch-label">PICK YOUR CHALLENGE</span>
+        <div class="mode-switch-options">
+          <button class="mode-button is-active" id="location-mode-button" type="button" data-mode="location" aria-pressed="true">
+            <span class="mode-button-icon" aria-hidden="true">⌖</span>
+            <span><strong>Where is this?</strong><small>Guess the place</small></span>
+          </button>
+          <button class="mode-button" id="person-mode-button" type="button" data-mode="person" aria-pressed="false">
+            <span class="mode-button-icon" aria-hidden="true">✳</span>
+            <span><strong>Who is this?</strong><small>Name the person</small></span>
+          </button>
+          <button class="mode-button" id="thing-mode-button" type="button" data-mode="thing" aria-pressed="false">
+            <span class="mode-button-icon" aria-hidden="true">◇</span>
+            <span><strong>What is this?</strong><small>Guess the object</small></span>
+          </button>
+        </div>
+      </nav>
+
+      <section class="game-layout" id="game-layout" aria-label="Location guessing game">
+        <section class="photo-panel">
+          <div class="photo-frame" id="photo-frame">
+            <div class="photo-fallback" id="photo-fallback">
+              <span class="fallback-orb" aria-hidden="true"></span>
+              <span class="fallback-label">YOUR NEXT DESTINATION</span>
+            </div>
+            <img class="location-photo" id="location-photo" alt="" draggable="false" hidden>
+            <div class="label-blur" id="label-blur" aria-hidden="true" hidden><span>LABEL HIDDEN</span></div>
+            <div class="photo-controls" id="photo-controls" aria-label="Photo controls" hidden>
+              <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+              <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+              <button type="button" id="reset-photo" aria-label="Reset photo view">RESET</button>
+            </div>
+            <div class="photo-shade"></div>
+            <div class="photo-topline">
+              <span class="live-badge"><span></span> <span id="mode-live-label">YOU ARE SOMEWHERE</span></span>
+              <button class="icon-button" id="how-button" type="button" aria-label="How to play" title="How to play">?</button>
+            </div>
+            <div class="photo-caption">
+              <span class="eyebrow" id="photo-eyebrow">A PLACE ON EARTH</span>
+              <h1 id="photo-title">Where in the world<br>are you?</h1>
+              <p id="photo-subtitle">Look around. Find your place on the map.</p>
+            </div>
+            <div class="photo-credit" id="photo-credit" hidden></div>
+            <div class="photo-loading" id="photo-loading" aria-live="polite">
+              <span class="loader"></span>
+              <span id="photo-loading-label">Finding somewhere…</span>
+            </div>
+          </div>
+          <div class="photo-footer">
+            <span><span class="footer-dot"></span> <span id="photo-footer-note">A new place every round</span></span>
+            <span class="keyboard-hint"><kbd>DRAG</kbd> / <kbd>SCROLL</kbd> TO EXPLORE</span>
+          </div>
+        </section>
+
+        <aside class="map-panel" id="location-panel" aria-label="Guess the location">
+          <div class="map-heading">
+            <div>
+              <span class="eyebrow">MAKE YOUR GUESS</span>
+              <h2>Where are you?</h2>
+            </div>
+            <button class="text-button" id="reset-pin" type="button">Clear pin</button>
+          </div>
+          <div class="map-wrap">
+            <div id="map" role="application" aria-label="World map. Click to place your guess."></div>
+            <div class="map-tip" id="map-tip"><span aria-hidden="true">⌖</span> Click anywhere to place your pin</div>
+            <canvas class="confetti-canvas" id="confetti-canvas" aria-hidden="true"></canvas>
+            <div class="map-result" id="map-result" role="status" aria-live="polite" hidden>
+              <div class="toast-heading">
+                <span class="toast-sparkle" aria-hidden="true">✦</span>
+                <div class="toast-place">
+                  <span class="eyebrow" id="result-eyebrow">THE LOCATION</span>
+                  <strong id="result-location"></strong>
+                </div>
+                <strong class="toast-points" id="result-points"></strong>
+              </div>
+              <p><span id="result-copy"></span> from your guess</p>
+            </div>
+          </div>
+          <div class="map-actions">
+            <div class="guess-note" id="guess-note">Your pin is your final answer.</div>
+            <button class="guess-button" id="guess-button" type="button" disabled>
+              <span id="guess-button-label">MAKE A GUESS</span><span aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <div class="round-result" id="round-result" aria-live="polite" hidden>
+            <div class="round-result-place">
+              <span class="eyebrow">ROUND REVEALED</span>
+              <strong id="actual-location"></strong>
+              <span class="round-distance" id="actual-distance"></span>
+            </div>
+            <div class="result-score">
+              <span class="eyebrow">ROUND SCORE</span>
+              <strong id="round-score">0</strong>
+              <span>POINTS</span>
+            </div>
+          </div>
+          <div class="map-legend"><span><i class="legend-you"></i> YOUR GUESS</span><span><i class="legend-there"></i> THE LOCATION</span></div>
+        </aside>
+
+        <aside class="map-panel person-panel" id="person-panel" aria-label="Guess the person's name" hidden>
+          <div class="map-heading">
+            <div>
+              <span class="eyebrow" id="quiz-panel-eyebrow">THE FACE CHALLENGE</span>
+              <h2 id="quiz-panel-title">Who is this?</h2>
+            </div>
+            <span class="person-round-tag" id="person-round-tag">PORTRAIT 1 / 5</span>
+          </div>
+          <div class="person-intro">
+            <span class="person-category"><span aria-hidden="true">✳</span> <span id="quiz-category">A FACE FROM HISTORY</span></span>
+            <p id="quiz-prompt">Study the portrait, then choose the person's name.</p>
+          </div>
+          <div class="person-choices" id="person-choices" role="group" aria-label="Choose the person's name"></div>
+          <div class="person-reveal" id="person-reveal" role="status" aria-live="polite" hidden>
+            <div class="person-reveal-heading">
+              <span class="person-reveal-icon" aria-hidden="true">✦</span>
+              <div>
+                <span class="eyebrow" id="person-result-label">THE ANSWER</span>
+                <strong id="person-answer"></strong>
+              </div>
+              <strong class="person-result-score" id="person-result-score"></strong>
+            </div>
+            <p id="person-fact"></p>
+          </div>
+          <div class="map-actions">
+            <div class="guess-note" id="person-guess-note">Choose a name to lock in your answer.</div>
+            <button class="guess-button" id="person-guess-button" type="button" disabled>
+              <span id="person-guess-button-label">SUBMIT ANSWER</span><span aria-hidden="true">↗</span>
+            </button>
+          </div>
+        </aside>
+      </section>
+
+      <footer class="bottom-bar">
+        <span id="footer-tagline">FIVE ROUNDS. ONE WORLD.</span>
+        <span>PHOTOS VIA <a href="https://commons.wikimedia.org/" target="_blank" rel="noreferrer">WIKIMEDIA COMMONS</a> · MAP TILES © ESRI / OPENSTREETMAP</span>
+      </footer>
+    </main>
+
+    <dialog id="how-dialog" class="how-dialog">
+      <button class="dialog-close" id="close-dialog" type="button" aria-label="Close">×</button>
+      <span class="eyebrow">HOW TO PLAY</span>
+      <h2>Somewhere out there.</h2>
+      <p id="how-description">Choose a mode: explore a photo and pin where it was taken, or study a portrait and name the person. Each game is five rounds.</p>
+      <p class="dialog-small">Photos via Wikimedia Commons. Map tiles © Esri and OpenStreetMap contributors.</p>
+    </dialog>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
