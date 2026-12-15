@@ -2,26 +2,26 @@ const TOTAL_ROUNDS = 5;
 const MAX_ROUND_SCORE = 5000;
 const gameUtils = window.SomewhereUtils;
 const PLACES = [
-  { name: "Kyoto, Japan", lat: 35.0116, lon: 135.7681 },
-  { name: "Machu Picchu, Peru", lat: -13.1631, lon: -72.5450 },
-  { name: "Reykjavik, Iceland", lat: 64.1466, lon: -21.9426 },
-  { name: "Cape Town, South Africa", lat: -33.9249, lon: 18.4241 },
-  { name: "Istanbul, Türkiye", lat: 41.0082, lon: 28.9784 },
-  { name: "Petra, Jordan", lat: 30.3285, lon: 35.4444 },
-  { name: "Sydney, Australia", lat: -33.8688, lon: 151.2093 },
-  { name: "Banff, Canada", lat: 51.1784, lon: -115.5708 },
-  { name: "Marrakech, Morocco", lat: 31.6295, lon: -7.9811 },
-  { name: "Rio de Janeiro, Brazil", lat: -22.9068, lon: -43.1729 },
-  { name: "Angkor Wat, Cambodia", lat: 13.4125, lon: 103.8670 },
-  { name: "Barcelona, Spain", lat: 41.3874, lon: 2.1686 },
-  { name: "Grand Canyon, United States", lat: 36.1069, lon: -112.1129 },
-  { name: "Taj Mahal, India", lat: 27.1751, lon: 78.0421 },
-  { name: "Venice, Italy", lat: 45.4408, lon: 12.3155 },
-  { name: "Hạ Long Bay, Vietnam", lat: 20.9101, lon: 107.1839 },
-  { name: "Cusco, Peru", lat: -13.5320, lon: -71.9675 },
-  { name: "Paris, France", lat: 48.8566, lon: 2.3522 },
-  { name: "Zanzibar, Tanzania", lat: -6.1659, lon: 39.2026 },
-  { name: "Santorini, Greece", lat: 36.3932, lon: 25.4615 },
+  { name: "Kyoto, Japan", wikiTitle: "Kyoto", lat: 35.0116, lon: 135.7681 },
+  { name: "Machu Picchu, Peru", wikiTitle: "Machu Picchu", lat: -13.1631, lon: -72.5450 },
+  { name: "Reykjavik, Iceland", wikiTitle: "Reykjavík", lat: 64.1466, lon: -21.9426 },
+  { name: "Cape Town, South Africa", wikiTitle: "Cape Town", lat: -33.9249, lon: 18.4241 },
+  { name: "Istanbul, Türkiye", wikiTitle: "Istanbul", lat: 41.0082, lon: 28.9784 },
+  { name: "Petra, Jordan", wikiTitle: "Petra", lat: 30.3285, lon: 35.4444 },
+  { name: "Sydney, Australia", wikiTitle: "Sydney", lat: -33.8688, lon: 151.2093 },
+  { name: "Banff, Canada", wikiTitle: "Banff", lat: 51.1784, lon: -115.5708 },
+  { name: "Marrakech, Morocco", wikiTitle: "Marrakesh", lat: 31.6295, lon: -7.9811 },
+  { name: "Rio de Janeiro, Brazil", wikiTitle: "Rio de Janeiro", lat: -22.9068, lon: -43.1729 },
+  { name: "Angkor Wat, Cambodia", wikiTitle: "Angkor Wat", lat: 13.4125, lon: 103.8670 },
+  { name: "Barcelona, Spain", wikiTitle: "Barcelona", lat: 41.3874, lon: 2.1686 },
+  { name: "Grand Canyon, United States", wikiTitle: "Grand Canyon", lat: 36.1069, lon: -112.1129 },
+  { name: "Taj Mahal, India", wikiTitle: "Taj Mahal", lat: 27.1751, lon: 78.0421 },
+  { name: "Venice, Italy", wikiTitle: "Venice", lat: 45.4408, lon: 12.3155 },
+  { name: "Hạ Long Bay, Vietnam", wikiTitle: "Hạ Long Bay", lat: 20.9101, lon: 107.1839 },
+  { name: "Cusco, Peru", wikiTitle: "Cusco", lat: -13.5320, lon: -71.9675 },
+  { name: "Paris, France", wikiTitle: "Paris", lat: 48.8566, lon: 2.3522 },
+  { name: "Zanzibar, Tanzania", wikiTitle: "Zanzibar", lat: -6.1659, lon: 39.2026 },
+  { name: "Santorini, Greece", wikiTitle: "Santorini", lat: 36.3932, lon: 25.4615 },
 ];
 const PEOPLE = [
   { name: "Albert Einstein", wikiTitle: "Albert Einstein", fact: "He developed the theory of relativity and received the 1921 Nobel Prize in Physics." },
@@ -375,65 +375,35 @@ async function loadPhoto(place, clueText = "Read the clues. Pin your best guess.
   elements.eyebrow.textContent = "A PLACE ON EARTH";
   elements.title.innerHTML = "Where in the world<br>are you?";
   elements.subtitle.textContent = "Look around. Find your place on the map.";
-  const params = new URLSearchParams({
-    action: "query",
-    generator: "geosearch",
-    ggscoord: `${place.lat}|${place.lon}`,
-    ggsradius: "10000",
-    ggsnamespace: "6",
-    ggslimit: "40",
-    prop: "imageinfo",
-    iiprop: "url|extmetadata",
-    iiurlwidth: "1400",
-    format: "json",
-    origin: "*",
-  });
 
   try {
-    const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`);
-    if (!response.ok) throw new Error(`Wikimedia Commons returned ${response.status}`);
-    const data = await response.json();
+    const { info, metadata, license } = await getFreeArticleImage(place.wikiTitle, "location photo");
+    if (!await preloadImage(info.thumburl)) throw new Error("Image could not be loaded");
     if (requestId !== photoRequest) return;
-    const pages = Object.values(data.query?.pages ?? {});
-    const candidates = pages
-      .filter((page) => page.imageinfo?.[0]?.thumburl)
-      .filter((page) => !page.title?.toLowerCase().endsWith(".svg"))
-      .map((page) => ({ page, info: page.imageinfo[0] }));
-    if (candidates.length === 0) throw new Error("No geotagged photos found nearby");
 
-    const { page, info } = candidates[Math.floor(Math.random() * candidates.length)];
-    const imageUrl = info.thumburl;
-    const image = new Image();
-    image.onload = () => {
-      if (requestId !== photoRequest) return;
-      elements.photo.src = imageUrl;
-      elements.photo.alt = `A Wikimedia Commons photo from near ${place.name}`;
-      elements.photo.hidden = false;
-      elements.photoControls.hidden = false;
-      elements.fallback.hidden = true;
-      elements.eyebrow.textContent = "SOMEWHERE IN THE WORLD";
-      elements.title.textContent = "Where are you?";
-      elements.subtitle.textContent = clueText;
-      resetPhotoView();
-      const metadata = info.extmetadata ?? {};
-      const author = metadata.Artist?.value?.replace(/<[^>]*>/g, "").trim() || "Wikimedia Commons contributor";
-      const license = metadata.LicenseShortName?.value?.trim();
-      const descriptionUrl = info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, "_"))}`;
-      elements.credit.innerHTML = `<a href="${escapeAttribute(descriptionUrl)}" target="_blank" rel="noreferrer">${escapeHtml(author)}${license ? ` · ${escapeHtml(license)}` : ""}</a>`;
-      elements.credit.hidden = false;
-      elements.loading.hidden = true;
-    };
-    image.onerror = () => {
-      if (requestId !== photoRequest) return;
-      elements.loading.hidden = true;
-      elements.subtitle.textContent = "Photo unavailable this round. You can still make a guess.";
-    };
-    image.src = imageUrl;
+    elements.photo.src = info.thumburl;
+    elements.photo.alt = `A Wikimedia Commons photo of ${place.name}`;
+    elements.photo.hidden = false;
+    elements.photoControls.hidden = false;
+    elements.fallback.hidden = true;
+    elements.eyebrow.textContent = "SOMEWHERE IN THE WORLD";
+    elements.title.textContent = "Where are you?";
+    elements.subtitle.textContent = clueText;
+    resetPhotoView();
+    const artist = metadata.Artist?.value ? plainTextFromHtml(metadata.Artist.value) : "Wikimedia Commons contributor";
+    const creditLink = document.createElement("a");
+    creditLink.href = info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(info.canonicaltitle.replace(/ /g, "_"))}`;
+    creditLink.target = "_blank";
+    creditLink.rel = "noreferrer";
+    creditLink.textContent = `${artist} · ${license}`;
+    elements.credit.replaceChildren(creditLink);
+    elements.credit.hidden = false;
+    elements.loading.hidden = true;
   } catch (error) {
     if (requestId !== photoRequest) return;
-    console.warn("Could not load a location photo:", error);
+    console.warn(`Could not load a free photo for ${place.name}:`, error);
     elements.loading.hidden = true;
-    elements.subtitle.textContent = "Photo unavailable this round. You can still make a guess.";
+    elements.subtitle.textContent = "A matching photo could not be loaded this round. You can still make a guess.";
   }
 }
 
@@ -460,6 +430,47 @@ function plainTextFromHtml(value) {
   return documentFragment.body.textContent.trim();
 }
 
+async function getFreeArticleImage(wikiTitle, subjectType) {
+  const articleUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wikiTitle.replace(/ /g, "_"))}`;
+  const articleResponse = await fetch(articleUrl);
+  if (!articleResponse.ok) throw new Error(`Wikipedia returned ${articleResponse.status}`);
+  const article = await articleResponse.json();
+  const source = article.thumbnail?.source;
+  if (!source) throw new Error(`No image is available for this ${subjectType}`);
+
+  const fileName = gameUtils.commonsFileNameFromThumbnailUrl(source);
+  const params = new URLSearchParams({
+    action: "query",
+    titles: `File:${fileName}`,
+    prop: "imageinfo",
+    iiprop: "url|extmetadata",
+    iiurlwidth: "1400",
+    format: "json",
+    origin: "*",
+  });
+  const commonsResponse = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`);
+  if (!commonsResponse.ok) throw new Error(`Wikimedia Commons returned ${commonsResponse.status}`);
+  const commons = await commonsResponse.json();
+  const page = Object.values(commons.query?.pages ?? {})[0];
+  const info = page?.imageinfo?.[0];
+  const metadata = info?.extmetadata ?? {};
+  const license = metadata.LicenseShortName?.value?.trim() || "";
+  if (!info?.thumburl || !hasFreeImageLicense(license)) {
+    throw new Error(`Image has no supported free license${license ? ` (${license})` : ""}`);
+  }
+  return { info, metadata, license };
+}
+
+function preloadImage(imageUrl) {
+  const image = new Image();
+  return new Promise((resolve) => {
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
+    image.src = imageUrl;
+    if (image.complete) resolve(image.naturalWidth > 0);
+  });
+}
+
 async function loadSubjectPhoto(subject) {
   const requestId = ++photoRequest;
   const isThingMode = gameMode === "thing";
@@ -477,60 +488,20 @@ async function loadSubjectPhoto(subject) {
   elements.subtitle.textContent = isThingMode ? "Look closely. Can you identify this item?" : "Look closely. Can you name this person?";
 
   try {
-    const articleUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(subject.wikiTitle.replace(/ /g, "_"))}`;
-    const articleResponse = await fetch(articleUrl);
-    if (!articleResponse.ok) throw new Error(`Wikipedia returned ${articleResponse.status}`);
-    const article = await articleResponse.json();
-    const source = article.thumbnail?.source;
-    if (!source) throw new Error(`No image is available for this ${subjectType}`);
-
-    const imageUrl = new URL(source);
-    if (!/(^|\.)wikimedia\.org$/i.test(imageUrl.hostname)) throw new Error("Image is not hosted by Wikimedia");
-    const path = imageUrl.pathname.split("/").filter(Boolean);
-    const thumbIndex = path.lastIndexOf("thumb");
-    const fileName = decodeURIComponent(thumbIndex >= 0 ? path[thumbIndex + 3] : path[path.length - 1]);
-    if (!fileName) throw new Error("Could not identify the Commons image");
-
-    const params = new URLSearchParams({
-      action: "query",
-      titles: `File:${fileName}`,
-      prop: "imageinfo",
-      iiprop: "url|extmetadata",
-      iiurlwidth: "1400",
-      format: "json",
-      origin: "*",
-    });
-    const commonsResponse = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`);
-    if (!commonsResponse.ok) throw new Error(`Wikimedia Commons returned ${commonsResponse.status}`);
-    const commons = await commonsResponse.json();
-    const page = Object.values(commons.query?.pages ?? {})[0];
-    const info = page?.imageinfo?.[0];
-    const metadata = info?.extmetadata ?? {};
-    const license = metadata.LicenseShortName?.value?.trim() || "";
-    if (!info?.thumburl || !hasFreeImageLicense(license)) {
-      throw new Error(`Image has no supported free license${license ? ` (${license})` : ""}`);
-    }
-
-    const preloadedImage = new Image();
-    const imageLoaded = await new Promise((resolve) => {
-      preloadedImage.onload = () => resolve(true);
-      preloadedImage.onerror = () => resolve(false);
-      preloadedImage.src = info.thumburl;
-      if (preloadedImage.complete) resolve(preloadedImage.naturalWidth > 0);
-    });
-      if (!imageLoaded) throw new Error("Image could not be loaded");
+    const { info, metadata, license } = await getFreeArticleImage(subject.wikiTitle, subjectType);
+    if (!await preloadImage(info.thumburl)) throw new Error("Image could not be loaded");
     if (requestId !== photoRequest) return false;
 
     elements.photo.src = info.thumburl;
-      elements.photo.alt = isThingMode ? "A mystery product or object to identify" : "Portrait of a historical figure to identify";
+    elements.photo.alt = isThingMode ? "A mystery product or object to identify" : "Portrait of a historical figure to identify";
     elements.photo.hidden = false;
     elements.photoControls.hidden = false;
     elements.fallback.hidden = true;
-      elements.eyebrow.textContent = isThingMode ? "MYSTERY OBJECT" : "A FACE FROM HISTORY";
-      elements.title.textContent = isThingMode ? "What is this?" : "Who is this?";
-      elements.subtitle.textContent = isThingMode ? "Look closely. Can you identify this item?" : "Look closely. Can you name this person?";
+    elements.eyebrow.textContent = isThingMode ? "MYSTERY OBJECT" : "A FACE FROM HISTORY";
+    elements.title.textContent = isThingMode ? "What is this?" : "Who is this?";
+    elements.subtitle.textContent = isThingMode ? "Look closely. Can you identify this item?" : "Look closely. Can you name this person?";
     resetPhotoView();
-      updateLabelBlur();
+    updateLabelBlur();
 
     const artist = metadata.Artist?.value ? plainTextFromHtml(metadata.Artist.value) : "Wikimedia Commons contributor";
     const creditLink = document.createElement("a");
