@@ -1,0 +1,17 @@
+{
+  "name": "Somewhere",
+  "short_name": "Somewhere",
+  "description": "A world, portrait, and object guessing game.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0c120f",
+  "theme_color": "#101713",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

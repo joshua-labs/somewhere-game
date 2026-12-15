@@ -1,0 +1,10 @@
+{
+  "name": "somewhere-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A five-round geography and trivia guessing game.",
+  "scripts": {
+    "start": "python3 -m http.server 4173",
+    "test": "node --test tests/*.test.js"
+  }
+}

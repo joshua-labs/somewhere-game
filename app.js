@@ -1,5 +1,6 @@
 const TOTAL_ROUNDS = 5;
 const MAX_ROUND_SCORE = 5000;
+const gameUtils = window.SomewhereUtils;
 const PLACES = [
   { name: "Kyoto, Japan", lat: 35.0116, lon: 135.7681 },
   { name: "Machu Picchu, Peru", lat: -13.1631, lon: -72.5450 },
@@ -184,12 +185,7 @@ let photoDrag = null;
 let scoreAnimationFrame = 0;
 
 function shuffle(items) {
-  const shuffled = [...items];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
+  return gameUtils.shuffle(items);
 }
 
 function updateHeader(animateScore = false) {
@@ -648,24 +644,14 @@ function startRound() {
   loadPhoto(currentPlace);
 }
 
-function distanceKm(from, to) {
-  const radians = (degrees) => degrees * Math.PI / 180;
-  const dLat = radians(to.lat - from.lat);
-  const dLon = radians(to.lng - from.lng);
-  const lat1 = radians(from.lat);
-  const lat2 = radians(to.lat);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
 function submitGuess() {
   if (!guessMarker || hasGuessed || !currentPlace) return;
   hasGuessed = true;
   playGuessSound();
   const guess = guessMarker.getLatLng();
   const actual = L.latLng(currentPlace.lat, currentPlace.lon);
-  const distance = distanceKm(guess, actual);
-  const earned = Math.round(MAX_ROUND_SCORE * Math.exp(-distance / 2000));
+  const distance = gameUtils.distanceKm(guess, actual);
+  const earned = gameUtils.locationScore(distance, MAX_ROUND_SCORE);
   score += earned;
 
   answerMarker = L.marker(actual, { icon: answerIcon }).addTo(map);
