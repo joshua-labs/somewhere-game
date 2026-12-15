@@ -32,5 +32,18 @@
     return Math.round(maxScore * Math.exp(-distanceKmValue / 2000));
   }
 
-  return { shuffle, distanceKm, locationScore };
+  function commonsFileNameFromThumbnailUrl(imageUrl) {
+    const url = new URL(imageUrl);
+    if (!/(^|\.)wikimedia\.org$/i.test(url.hostname)) {
+      throw new Error("Image is not hosted by Wikimedia");
+    }
+
+    const path = url.pathname.split("/").filter(Boolean);
+    const thumbIndex = path.lastIndexOf("thumb");
+    const fileName = thumbIndex >= 0 ? path[thumbIndex + 3] : path[path.length - 1];
+    if (!fileName) throw new Error("Could not identify the Commons image");
+    return decodeURIComponent(fileName);
+  }
+
+  return { shuffle, distanceKm, locationScore, commonsFileNameFromThumbnailUrl };
 });
