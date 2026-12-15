@@ -4,6 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101713">
+    <meta name="description" content="Guess places, historical portraits, and everyday objects in five-round challenges.">
+    <meta name="color-scheme" content="dark light">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
     <script>
       try {
         document.documentElement.dataset.theme = localStorage.getItem("somewhere-theme") === "light" ? "light" : "dark";
@@ -20,6 +24,9 @@
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
+    <noscript>
+      <p>Somewhere needs JavaScript to run the game.</p>
+    </noscript>
     <main class="app-shell">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Somewhere home">
@@ -192,6 +199,7 @@
     </dialog>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="game-utils.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
